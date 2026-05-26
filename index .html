@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Spese Tour Portogallo 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; color: #2d3748; }
+        .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-radius: 1.5rem; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); }
+        .input-dynamic { border: 2px solid transparent; background: #f7fafc; transition: all 0.3s ease; }
+        .input-dynamic:focus { border-color: #667eea; background: white; outline: none; box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2); }
+        #toast { visibility: hidden; min-width: 280px; background-color: #48bb78; color: white; text-align: center; border-radius: 12px; padding: 16px; position: fixed; z-index: 50; left: 50%; bottom: 30px; transform: translateX(-50%); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        #toast.show { visibility: visible; animation: fadeInUp 0.5s, fadeOut 0.5s 2.5s; }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="text-center mb-10 animate__animated animate__fadeInDown">
+            <h1 class="text-4xl md:text-5xl font-extrabold text-white mb-2 drop-shadow-lg">Spese Tour Portogallo 2026</h1>
+            <p class="text-blue-100 text-lg">Gestione Condivise e Personali</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+            <div class="glass-card p-6 text-center animate__animated animate__zoomIn">
+                <h3 class="text-gray-500 uppercase text-xs font-bold tracking-wider mb-1">Totale Condiviso</h3>
+                <p id="grand-total" class="text-3xl font-bold text-indigo-600">€ 0,00</p>
+            </div>
+            <div class="glass-card p-6 text-center animate__animated animate__zoomIn" style="animation-delay: 0.1s;">
+                <h3 class="text-gray-500 uppercase text-xs font-bold tracking-wider mb-1">Anticipato Marcello</h3>
+                <p id="paid-marce" class="text-3xl font-bold text-blue-500">€ 0,00</p>
+            </div>
+            <div class="glass-card p-6 text-center animate__animated animate__zoomIn" style="animation-delay: 0.2s;">
+                <h3 class="text-gray-500 uppercase text-xs font-bold tracking-wider mb-1">Anticipato Giorgio</h3>
+                <p id="paid-giorgio" class="text-3xl font-bold text-purple-500">€ 0,00</p>
+            </div>
+            <div id="balance-card" class="glass-card p-6 text-center border-2 border-transparent animate__animated animate__zoomIn" style="animation-delay: 0.3s;">
+                <h3 class="text-gray-500 uppercase text-xs font-bold tracking-wider mb-1">Stato Pareggio</h3>
+                <p id="balance-text" class="text-xl font-bold text-gray-800">In pari</p>
+            </div>
+        </div>
+
+        <div class="glass-card overflow-hidden animate__animated animate__fadeInUp">
+            <div class="p-6 border-b border-gray-100 flex flex-wrap justify-between items-center bg-gray-50 gap-4">
+                <h2 class="text-xl font-semibold text-gray-800">Dettaglio Spese</h2>
+                <div class="flex flex-wrap gap-3">
+                    <button onclick="addRow()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm transition-all active:scale-95">Aggiungi Spesa</button>
+                    <button onclick="addBalancingRow()" class="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg text-sm transition-all active:scale-95">Azzera Pareggio</button>
+                    <button onclick="saveToSheets()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm transition-all active:scale-95">Salva</button>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="text-gray-400 text-xs uppercase tracking-widest bg-white">
+                            <th class="px-6 py-4 font-semibold">Voce</th>
+                            <th class="px-6 py-4 font-semibold">Importo (€)</th>
+                            <th class="px-6 py-4 font-semibold">Tipo Spesa</th>
+                            <th class="px-6 py-4 font-semibold text-right">Azioni</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expense-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwEoczHSpRiA1H8XilcJPQbm9n3dEXjWTxwQ4PmnEgCvkHddiG7pmqpfRpQ43OGdjmVaw/exec";
+
+        let expenseData = JSON.parse(localStorage.getItem('trip_expenses_2026')) || [
+            { desc: "Porto Hotel", amount: 576, payer: "Marcello", isPersonal: false, isBalancing: false },
+            { desc: "Lisbona Hotel", amount: 622, payer: "Marcello", isPersonal: false, isBalancing: false },
+            { desc: "Assicurazione Viaggio", amount: 150, payer: "Marcello", isPersonal: false, isBalancing: false },
+            { desc: "Noleggio Auto", amount: 340, payer: "Giorgio", isPersonal: false, isBalancing: false },
+            { desc: "Parcheggio Orio", amount: 60, payer: "Giorgio", isPersonal: false, isBalancing: false },
+            { desc: "Algarve Hotel", amount: 566, payer: "Giorgio", isPersonal: false, isBalancing: false },
+            { desc: "Voli (Totale)", amount: 751, payer: "Entrambi", isPersonal: false, isBalancing: false }
+        ];
+
+        function renderTable() {
+            const tbody = document.getElementById('expense-body');
+            tbody.innerHTML = '';
+            expenseData.forEach((item, index) => {
+                const row = document.createElement('tr');
+                row.className = item.isBalancing ? 'bg-amber-50 border-b border-amber-100' : (item.isPersonal ? 'bg-emerald-100 border-b border-emerald-200' : 'border-b border-gray-50');
+
+                tbody.appendChild(row);
+                row.innerHTML = `
+                    <td class="px-6 py-4"><input type="text" value="${item.desc}" onchange="updateData(${index}, 'desc', this.value)" class="w-full bg-transparent font-medium ${item.isPersonal ? 'text-black' : 'text-gray-700'}"></td>
+                    <td class="px-6 py-4"><input type="number" value="${item.amount}" oninput="updateData(${index}, 'amount', this.value)" class="input-dynamic w-full max-w-[100px] px-2 py-1 rounded"></td>
+                    <td class="px-6 py-4">
+                        <select onchange="updateType(${index}, this.value)" class="bg-transparent text-sm font-semibold cursor-pointer p-1 rounded hover:bg-gray-100">
+                            <option value="Marcello-shared" ${item.payer==='Marcello' && !item.isPersonal && !item.isBalancing ? 'selected':''}>Marcello</option>
+                            <option value="Giorgio-shared" ${item.payer==='Giorgio' && !item.isPersonal && !item.isBalancing ? 'selected':''}>Giorgio</option>
+                            <option value="Entrambi-shared" ${item.payer==='Entrambi' && !item.isPersonal && !item.isBalancing ? 'selected':''}>Entrambi (50/50)</option>
+                            <option value="Marcello-personal" ${item.payer==='Marcello' && item.isPersonal ? 'selected':''}>Marcello (Personale)</option>
+                            <option value="Giorgio-personal" ${item.payer==='Giorgio' && item.isPersonal ? 'selected':''}>Giorgio (Personale)</option>
+                        </select>
+                    </td>
+                    <td class="px-6 py-4 text-right"><button onclick="removeRow(${index})" class="text-red-400 hover:text-red-600 transition-colors">Elimina</button></td>
+                `;
+            });
+            calculateTotals();
+        }
+
+        function updateType(index, value) {
+            const [name, type] = value.split('-');
+            expenseData[index].payer = name;
+            expenseData[index].isPersonal = (type === 'personal');
+            renderTable();
+            saveToSheets();
+        }
+
+        function updateData(index, field, value) {
+            expenseData[index][field] = field === 'amount' ? parseFloat(value) || 0 : value;
+            calculateTotals();
+            saveToSheets();
+        }
+
+        function calculateTotals() {
+            let grandTotal = 0, paidByMarce = 0, paidByGiorgio = 0;
+            expenseData.forEach(item => {
+                if (item.isPersonal) return; 
+                
+                const val = item.amount;
+                if (item.isBalancing) {
+                    if (item.payer === "Marcello") { paidByMarce += val; paidByGiorgio -= val; }
+                    else if (item.payer === "Giorgio") { paidByGiorgio += val; paidByMarce -= val; }
+                } else {
+                    grandTotal += val;
+                    if (item.payer === "Marcello") paidByMarce += val;
+                    else if (item.payer === "Giorgio") paidByGiorgio += val;
+                    else if (item.payer === "Entrambi") { paidByMarce += val / 2; paidByGiorgio += val / 2; }
+                }
+            });
+
+            const diff = (paidByMarce - paidByGiorgio) / 2;
+            document.getElementById('grand-total').innerText = `€ ${grandTotal.toFixed(2)}`;
+            document.getElementById('paid-marce').innerText = `€ ${paidByMarce.toFixed(2)}`;
+            document.getElementById('paid-giorgio').innerText = `€ ${paidByGiorgio.toFixed(2)}`;
+            
+            const bText = document.getElementById('balance-text');
+            if (Math.abs(diff) < 0.01) { bText.innerText = "In pari"; bText.className = "text-xl font-bold text-green-500"; }
+            else if (diff > 0) { bText.innerText = `Giorgio deve € ${diff.toFixed(2)}`; bText.className = "text-xl font-bold text-blue-600"; }
+            else { bText.innerText = `Marcello deve € ${Math.abs(diff).toFixed(2)}`; bText.className = "text-xl font-bold text-purple-600"; }
+        }
+
+        function addRow() { 
+            expenseData.push({ desc: "Nuova spesa", amount: 0, payer: "Entrambi", isPersonal: false, isBalancing: false }); 
+            renderTable(); 
+        }
+
+        function addBalancingRow() {
+             calculateTotals();
+             const pM = parseFloat(document.getElementById('paid-marce').innerText.replace('€ ', ''));
+             const pG = parseFloat(document.getElementById('paid-giorgio').innerText.replace('€ ', ''));
+             const diff = (pM - pG) / 2;
+             
+             if (Math.abs(diff) > 0.01) {
+                 expenseData.push({ 
+                    desc: diff > 0 ? "Rimborso da Giorgio a Marcello" : "Rimborso da Marcello a Giorgio", 
+                    amount: Math.abs(diff), 
+                    payer: diff > 0 ? "Giorgio" : "Marcello", 
+                    isPersonal: false, 
+                    isBalancing: true 
+                 });
+                 renderTable();
+                 saveToSheets();
+             }
+        }
+
+        function removeRow(i) { expenseData.splice(i, 1); renderTable(); saveToSheets(); }
+        
+        async function saveToSheets() { 
+            localStorage.setItem('trip_expenses_2026', JSON.stringify(expenseData)); 
+            try {
+                await fetch(WEB_APP_URL, {
+                    method: "POST",
+                    mode: "no-cors",
+                    headers: { "Content-Type": "text/plain" },
+                    body: JSON.stringify(expenseData)
+                });
+            } catch (e) {
+                console.log("Cloud sync fail, local saved.");
+            }
+        }
+
+        window.onload = renderTable;
+    </script>
+</body>
+</html>
